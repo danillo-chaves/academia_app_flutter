@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "147695978432",
+    "project_id": "academia-app-4935e",
+    "storage_bucket": "academia-app-4935e.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:147695978432:android:41e0426acca0d346d5aa25",
+        "android_client_info": {
+          "package_name": "com.example.academia_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDdizLB6Ar_2U5Yj3r9Tz7jQB4mZLId0bM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,32 +1,37 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-
-class Usuario {
+class UsuarioModel {
   final String uid;
-  String nome;
-  String email;
-  int altura;
-  double peso;
+  String nomeCompleto;
+  final String email;
+  double? altura;
+  double? peso;
 
-  Usuario({
+  UsuarioModel({
     required this.uid,
+    required this.nomeCompleto,
     required this.email,
-    this.nome = '',
-    this.altura = 0,
-    this.peso = 0.0,
+    this.altura,
+    this.peso,
   });
 
-  factory Usuario.fromFirestore(DocumentSnapshot doc) {
-    Map data = doc.data() as Map<String, dynamic>;
-    return Usuario(
-      uid: doc.id,
+  // Converte um Map (do Firestore) para um objeto UsuarioModel
+  factory UsuarioModel.fromMap(Map<String, dynamic> data) {
+    return UsuarioModel(
+      uid: data['uid'] ?? '',
+      nomeCompleto: data['nomeCompleto'] ?? '',
       email: data['email'] ?? '',
-      nome: data['nome'] ?? '',
-      altura: data['altura'] ?? 0,
-      peso: (data['peso'] ?? 0.0).toDouble(),
+      altura: (data['altura'] as num?)?.toDouble(),
+      peso: (data['peso'] as num?)?.toDouble(),
     );
   }
 
+  // Converte o objeto UsuarioModel para um Map (para salvar no Firestore)
   Map<String, dynamic> toMap() {
-    return {'email': email, 'nome': nome, 'altura': altura, 'peso': peso};
+    return {
+      'uid': uid,
+      'nomeCompleto': nomeCompleto,
+      'email': email,
+      'altura': altura,
+      'peso': peso,
+    };
   }
 }

@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import '../services/auth_service.dart';
-import '../services/firestore_service.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -11,49 +9,99 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _emailController = TextEditingController();
-  final _passwordController = TextEditingController();
-  final _authService = AuthService();
-  final _firestoreService = FirestoreService();
+  final AuthService _authService = AuthService();
+  final TextEditingController _emailController = TextEditingController();
+  final TextEditingController _passwordController = TextEditingController();
+  final TextEditingController _nomeController = TextEditingController();
+
   bool _isLoading = false;
 
-  Future<void> _login() async {
-    setState(() => _isLoading = true);
-    try {
-      await _authService.signInWithEmail(
-        _emailController.text.trim(),
-        _passwordController.text.trim(),
+  void _signIn() async {
+    if (_emailController.text.isEmpty || _passwordController.text.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Por favor, preencha e-mail e senha."),
+          backgroundColor: Colors.redAccent,
+        ),
       );
-    } on FirebaseAuthException catch (e) {
-      _showError("Falha no login: ${e.message}");
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
+      return;
     }
-  }
-
-  Future<void> _register() async {
     setState(() => _isLoading = true);
-    try {
-      final credential = await _authService.createUserWithEmail(
-        _emailController.text.trim(),
-        _passwordController.text.trim(),
-      );
-      await _firestoreService.createUserDocument(
-        credential,
-        _emailController.text.trim(),
-      );
-    } on FirebaseAuthException catch (e) {
-      _showError("Falha no cadastro: ${e.message}");
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
-  void _showError(String message) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), backgroundColor: Colors.redAccent),
+    await _authService.signInWithEmail(
+      _emailController.text,
+      _passwordController.text,
     );
+    if (mounted) {
+      setState(() => _isLoading = false);
+    }
+  }
+
+  void _showSignUpDialog() {
+    // Limpa os controllers antes de abrir o dialog
+    _nomeController.clear();
+    _emailController.clear();
+    _passwordController.clear();
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: Colors.grey[850],
+        title: const Text('Criar Nova Conta'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _nomeController,
+              decoration: const InputDecoration(labelText: 'Nome Completo'),
+            ),
+            TextField(
+              controller: _emailController,
+              decoration: const InputDecoration(labelText: 'E-mail'),
+              keyboardType: TextInputType.emailAddress,
+            ),
+            TextField(
+              controller: _passwordController,
+              decoration: const InputDecoration(labelText: 'Senha'),
+              obscureText: true,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancelar'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              if (_emailController.text.isEmpty ||
+                  _passwordController.text.isEmpty ||
+                  _nomeController.text.isEmpty) {
+                // Idealmente, mostrar um feedback dentro do dialog
+                return;
+              }
+              final user = await _authService.createUserWithEmail(
+                _emailController.text,
+                _passwordController.text,
+                _nomeController.text,
+              );
+
+              if (user != null && mounted) {
+                Navigator.of(context).pop(); // Fecha o dialog
+              }
+            },
+            child: const Text('Criar Conta'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    _nomeController.dispose();
+    super.dispose();
   }
 
   @override
@@ -80,29 +128,42 @@ class _LoginScreenState extends State<LoginScreen> {
               const SizedBox(height: 40),
               TextField(
                 controller: _emailController,
-                decoration: const InputDecoration(labelText: 'E-mail'),
+                decoration: InputDecoration(
+                  labelText: 'E-mail',
+                  prefixIcon: Icon(
+                    Icons.email_outlined,
+                    color: Colors.grey[400],
+                  ),
+                ),
                 keyboardType: TextInputType.emailAddress,
               ),
               const SizedBox(height: 16),
               TextField(
                 controller: _passwordController,
-                decoration: const InputDecoration(labelText: 'Senha'),
+                decoration: InputDecoration(
+                  labelText: 'Senha',
+                  prefixIcon: Icon(Icons.lock_outline, color: Colors.grey[400]),
+                ),
                 obscureText: true,
               ),
               const SizedBox(height: 30),
               _isLoading
                   ? const Center(child: CircularProgressIndicator())
                   : ElevatedButton(
-                      onPressed: _login,
+                      onPressed: _signIn,
+                      style: ElevatedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                      ),
                       child: const Text('Entrar'),
                     ),
               const SizedBox(height: 12),
-              _isLoading
-                  ? const SizedBox.shrink()
-                  : OutlinedButton(
-                      onPressed: _register,
-                      child: const Text('Criar Conta'),
-                    ),
+              OutlinedButton(
+                onPressed: _showSignUpDialog,
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                ),
+                child: const Text('Criar Conta'),
+              ),
             ],
           ),
         ),

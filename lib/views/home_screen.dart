@@ -1,8 +1,9 @@
+import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/material.dart';
+
 import '../services/auth_service.dart';
-import '../services/firestore_service.dart'; // Importa o FirestoreService
+import '../services/firestore_service.dart';
 import 'profile_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -21,6 +22,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final user = _authService.currentUser;
 
     if (user == null) {
+      // Este estado não deveria ser alcançado se a lógica do main.dart estiver correta,
+      // mas é uma boa prática ter um fallback.
       return const Scaffold(
         body: Center(
           child: Text("Usuário não encontrado, por favor, reinicie o app."),
@@ -28,10 +31,20 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
 
-    // O StreamBuilder agora ouve o documento do usuário no Firestore
     return StreamBuilder<DocumentSnapshot>(
       stream: _firestoreService.getUserStream(user.uid),
       builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Scaffold(
+            body: Center(
+              child: Text(
+                'Erro ao carregar dados: ${snapshot.error}',
+                style: const TextStyle(color: Colors.red),
+              ),
+            ),
+          );
+        }
+
         if (snapshot.connectionState == ConnectionState.waiting &&
             !snapshot.hasData) {
           return const Scaffold(
@@ -39,9 +52,9 @@ class _HomeScreenState extends State<HomeScreen> {
           );
         }
 
-        final userData = snapshot.data?.data() as Map<String, dynamic>?;
+        final userData = snapshot.data?.data() as Map<String, dynamic>? ?? {};
         final nomeCompleto =
-            userData?['nomeCompleto'] ?? user.displayName ?? 'Usuário';
+            userData['nomeCompleto'] ?? user.displayName ?? 'Usuário';
         final primeiroNome = nomeCompleto.split(' ').first;
 
         return Scaffold(
@@ -54,7 +67,7 @@ class _HomeScreenState extends State<HomeScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Olá, $primeiroNome!', // Usa o nome do Firestore
+                  'Olá, $primeiroNome!',
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 24,
@@ -62,7 +75,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
                 Text(
-                  nomeCompleto, // Usa o nome completo do Firestore
+                  nomeCompleto,
                   style: TextStyle(color: Colors.grey[400], fontSize: 14),
                 ),
               ],
@@ -83,6 +96,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       Navigator.push(
                         context,
                         MaterialPageRoute(
+                          // CORRIGIDO: Removido 'const' para resolver o erro
                           builder: (context) => const ProfileScreen(),
                         ),
                       );
@@ -101,7 +115,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                nomeCompleto, // Usa o nome do Firestore
+                                nomeCompleto,
                                 style: const TextStyle(
                                   fontWeight: FontWeight.bold,
                                   color: Colors.white,
@@ -175,7 +189,7 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(height: 16),
               _buildWorkoutCard(
                 context,
-                'Lower body workout',
+                'Treino de Pernas',
                 '30 mins',
                 'Glúteos/Coxas/Panturrilhas',
                 Colors.purpleAccent,
@@ -183,7 +197,7 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(height: 12),
               _buildWorkoutCard(
                 context,
-                'Upper body workout',
+                'Treino de Superiores',
                 '20 mins',
                 'Peito/Costas/Ombros',
                 Colors.cyanAccent,

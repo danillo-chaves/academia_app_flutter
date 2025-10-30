@@ -1,6 +1,8 @@
+import 'package:academia_app/views/home_screen.dart';
+import 'package:academia_app/views/profile_screen.dart';
+import 'package:academia_app/views/training_history_screen.dart';
+import 'package:academia_app/views/training_plans_screen.dart';
 import 'package:flutter/material.dart';
-import 'home_screen.dart';
-import 'profile_screen.dart'; // Nossa tela de perfil existente
 
 class MainScreenShell extends StatefulWidget {
   const MainScreenShell({super.key});
@@ -12,12 +14,12 @@ class MainScreenShell extends StatefulWidget {
 class _MainScreenShellState extends State<MainScreenShell> {
   int _selectedIndex = 0;
 
-  // Lista de telas que serão controladas pela NavigationBar
-  static const List<Widget> _widgetOptions = <Widget>[
-    HomeScreen(), // Nossa nova tela de início
-    Text('Tela de Treinos (Em breve)'), // Placeholder
-    Text('Tela de Progresso (Em breve)'), // Placeholder
-    ProfileScreen(), // Nossa tela de perfil já existente
+  // Lista de telas para a navegação
+  static final List<Widget> _widgetOptions = <Widget>[
+    const HomeScreen(),
+    const TrainingPlansScreen(),
+    const TrainingHistoryScreen(),
+    const ProfileScreen(),
   ];
 
   void _onItemTapped(int index) {
@@ -29,59 +31,58 @@ class _MainScreenShellState extends State<MainScreenShell> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      // A mágica começa aqui:
-      extendBody: true, // Permite que o body ocupe a tela toda, atrás da navbar
-      body: Center(child: _widgetOptions.elementAt(_selectedIndex)),
-      bottomNavigationBar: Container(
-        margin: const EdgeInsets.fromLTRB(
-          20,
-          0,
-          20,
-          20,
-        ), // Margem para criar o efeito flutuante
-        decoration: BoxDecoration(
-          color: Colors.grey[900],
-          borderRadius: BorderRadius.circular(30), // Bordas arredondadas
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.3),
-              spreadRadius: 2,
-              blurRadius: 10,
-            ),
-          ],
-        ),
-        child: ClipRRect(
-          // ClipRRect para garantir que os itens da navbar respeitem as bordas
-          borderRadius: BorderRadius.circular(30),
-          child: BottomNavigationBar(
-            items: const <BottomNavigationBarItem>[
-              BottomNavigationBarItem(
-                icon: Icon(Icons.home_filled),
-                label: 'Início',
-              ),
-              BottomNavigationBarItem(
-                icon: Icon(Icons.fitness_center),
-                label: 'Treinos',
-              ),
-              BottomNavigationBarItem(
-                icon: Icon(Icons.bar_chart),
-                label: 'Progresso',
-              ),
-              BottomNavigationBarItem(
-                icon: Icon(Icons.person),
-                label: 'Perfil',
-              ),
-            ],
-            currentIndex: _selectedIndex,
-            selectedItemColor: Colors.deepPurpleAccent,
-            unselectedItemColor: Colors.grey,
-            backgroundColor: Colors
-                .transparent, // Fundo transparente para usar a cor do Container
-            type: BottomNavigationBarType.fixed,
-            elevation: 0, // Remove a sombra padrão
-            onTap: _onItemTapped,
+      body: _widgetOptions.elementAt(_selectedIndex),
+      bottomNavigationBar: _buildFloatingNavBar(),
+    );
+  }
+
+  Widget _buildFloatingNavBar() {
+    return Container(
+      margin: const EdgeInsets.all(20),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 5),
+      decoration: BoxDecoration(
+        color: Colors.grey[900]?.withOpacity(0.95),
+        borderRadius: BorderRadius.circular(30),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.3),
+            spreadRadius: 1,
+            blurRadius: 10,
+            offset: const Offset(0, 5),
           ),
-        ),
+        ],
+      ),
+      child: BottomNavigationBar(
+        items: const <BottomNavigationBarItem>[
+          BottomNavigationBarItem(
+            icon: Icon(Icons.home_outlined),
+            activeIcon: Icon(Icons.home),
+            label: 'Início',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.fitness_center_outlined),
+            activeIcon: Icon(Icons.fitness_center),
+            label: 'Treinos',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.bar_chart_outlined),
+            activeIcon: Icon(Icons.bar_chart),
+            label: 'Progresso',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.person_outline),
+            activeIcon: Icon(Icons.person),
+            label: 'Perfil',
+          ),
+        ],
+        currentIndex: _selectedIndex,
+        onTap: _onItemTapped,
+        backgroundColor: Colors.transparent,
+        type: BottomNavigationBarType.fixed,
+        selectedItemColor: Colors.deepPurpleAccent,
+        unselectedItemColor: Colors.grey[600],
+        showUnselectedLabels: true,
+        elevation: 0,
       ),
     );
   }

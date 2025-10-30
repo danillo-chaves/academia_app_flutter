@@ -1,9 +1,8 @@
 import 'package:firebase_auth/firebase_auth.dart';
-import 'firestore_service.dart'; // Importa o FirestoreService
+import 'firestore_service.dart';
 
 class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
-  // Instância do FirestoreService para se comunicar com o banco de dados
   final FirestoreService _firestoreService = FirestoreService();
 
   User? get currentUser => _auth.currentUser;
@@ -18,8 +17,8 @@ class AuthService {
       );
       return result.user;
     } catch (e) {
-      print(e.toString());
-      return null;
+      // CORRIGIDO: Relança o erro para que a UI possa tratá-lo
+      rethrow;
     }
   }
 
@@ -36,17 +35,15 @@ class AuthService {
       User? user = result.user;
 
       if (user != null) {
-        // Atualiza o nome de exibição no Firebase Auth
         await user.updateDisplayName(nome);
-        // **AÇÃO CRUCIAL**: Salva os dados do usuário no Firestore
         await _firestoreService.createUserData(user, nome);
         await user.reload();
         return _auth.currentUser;
       }
       return null;
     } catch (e) {
-      print(e.toString());
-      return null;
+      // CORRIGIDO: Relança o erro para que a UI possa tratá-lo
+      rethrow;
     }
   }
 

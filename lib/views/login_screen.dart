@@ -1,99 +1,131 @@
+import 'package:academia_app/services/auth_service.dart';
 import 'package:flutter/material.dart';
-import '../services/auth_service.dart';
+import 'package:firebase_auth/firebase_auth.dart'; // CORRIGIDO: Adicionado o import que faltava
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
   @override
-  State<LoginScreen> createState() => _LoginScreenState();
+  _LoginScreenState createState() => _LoginScreenState();
 }
 
 class _LoginScreenState extends State<LoginScreen> {
   final AuthService _authService = AuthService();
-  final TextEditingController _emailController = TextEditingController();
-  final TextEditingController _passwordController = TextEditingController();
-  final TextEditingController _nomeController = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+  final _nomeController = TextEditingController(); // Para o cadastro
 
   bool _isLoading = false;
+  bool _isLogin = true; // Controla se é tela de login ou cadastro
 
-  void _signIn() async {
-    if (_emailController.text.isEmpty || _passwordController.text.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Por favor, preencha e-mail e senha."),
-          backgroundColor: Colors.redAccent,
-        ),
-      );
+  Future<void> _submitForm() async {
+    if (!_formKey.currentState!.validate()) {
       return;
     }
     setState(() => _isLoading = true);
-    await _authService.signInWithEmail(
-      _emailController.text,
-      _passwordController.text,
-    );
-    if (mounted) {
-      setState(() => _isLoading = false);
+
+    try {
+      if (_isLogin) {
+        await _authService.signInWithEmail(
+          _emailController.text.trim(),
+          _passwordController.text.trim(),
+        );
+        // A navegação é tratada pelo AuthWrapper
+      } else {
+        await _authService.createUserWithEmail(
+          _emailController.text.trim(),
+          _passwordController.text.trim(),
+          _nomeController.text.trim(), // Envia o nome no cadastro
+        );
+        // A navegação é tratada pelo AuthWrapper
+      }
+      // Se chegou aqui, o login/cadastro foi bem-sucedido (ou o erro foi tratado no serviço)
+      // O AuthWrapper cuidará da navegação
+    } on FirebaseAuthException catch (e) {
+      // Captura erros específicos do Firebase Auth
+      String errorMessage = 'Ocorreu um erro. Tente novamente.';
+      if (e.code == 'user-not-found') {
+        errorMessage = 'Nenhum utilizador encontrado para esse email.';
+      } else if (e.code == 'wrong-password') {
+        errorMessage = 'Senha incorreta.';
+      } else if (e.code == 'email-already-in-use') {
+        errorMessage = 'Este email já está em uso.';
+      } else if (e.code == 'weak-password') {
+        errorMessage = 'A senha é muito fraca.';
+      } else if (e.code == 'invalid-email') {
+        errorMessage = 'O formato do email é inválido.';
+      }
+      print("Erro de autenticação: ${e.code} - ${e.message}"); // Log detalhado
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(errorMessage),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    } catch (e) {
+      // Captura outros erros genéricos
+      print("Erro inesperado: $e");
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Erro inesperado: $e'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    } finally {
+      // Garante que o loading pare mesmo se houver erro
+      if (mounted) {
+        // Verifica se o widget ainda está na árvore
+        setState(() => _isLoading = false);
+      }
     }
   }
 
-  void _showSignUpDialog() {
-    // Limpa os controllers antes de abrir o dialog
-    _nomeController.clear();
-    _emailController.clear();
-    _passwordController.clear();
+  // NOVO: Função para login rápido como instrutor (APENAS PARA TESTE)
+  Future<void> _loginAsInstructor() async {
+    setState(() => _isLoading = true);
+    try {
+      // --- DEFINA AQUI AS CREDENCIAIS DO SEU INSTRUTOR DE TESTE ---
+      const testInstructorEmail = 'instrutor@teste.com';
+      const testInstructorPassword =
+          'password123'; // Use uma senha segura no Firebase
+      // -----------------------------------------------------------
 
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: Colors.grey[850],
-        title: const Text('Criar Nova Conta'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: _nomeController,
-              decoration: const InputDecoration(labelText: 'Nome Completo'),
-            ),
-            TextField(
-              controller: _emailController,
-              decoration: const InputDecoration(labelText: 'E-mail'),
-              keyboardType: TextInputType.emailAddress,
-            ),
-            TextField(
-              controller: _passwordController,
-              decoration: const InputDecoration(labelText: 'Senha'),
-              obscureText: true,
-            ),
-          ],
+      // Tenta fazer o login com as credenciais de teste
+      await _authService.signInWithEmail(
+        testInstructorEmail,
+        testInstructorPassword,
+      );
+      // A navegação será tratada pelo AuthWrapper baseado no 'role' deste utilizador
+    } on FirebaseAuthException catch (e) {
+      String errorMessage =
+          'Erro ao entrar como instrutor. Verifique as credenciais de teste ou se o utilizador existe.';
+      if (e.code == 'user-not-found') {
+        errorMessage =
+            'Utilizador instrutor de teste não encontrado. Crie-o no Firebase.';
+      } else if (e.code == 'wrong-password') {
+        errorMessage = 'Senha incorreta para o instrutor de teste.';
+      }
+      print("Erro login instrutor teste: ${e.code} - ${e.message}");
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(errorMessage),
+          backgroundColor: Colors.redAccent,
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancelar'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              if (_emailController.text.isEmpty ||
-                  _passwordController.text.isEmpty ||
-                  _nomeController.text.isEmpty) {
-                // Idealmente, mostrar um feedback dentro do dialog
-                return;
-              }
-              final user = await _authService.createUserWithEmail(
-                _emailController.text,
-                _passwordController.text,
-                _nomeController.text,
-              );
-
-              if (user != null && mounted) {
-                Navigator.of(context).pop(); // Fecha o dialog
-              }
-            },
-            child: const Text('Criar Conta'),
-          ),
-        ],
-      ),
-    );
+      );
+    } catch (e) {
+      print("Erro inesperado login instrutor: $e");
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Erro inesperado ao entrar como instrutor: $e'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
   }
 
   @override
@@ -109,62 +141,118 @@ class _LoginScreenState extends State<LoginScreen> {
     return Scaffold(
       body: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24.0),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Icon(
-                Icons.fitness_center,
-                size: 80,
-                color: Colors.deepPurpleAccent,
-              ),
-              const SizedBox(height: 20),
-              const Text(
-                'Bem-vindo(a)!',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 40),
-              TextField(
-                controller: _emailController,
-                decoration: InputDecoration(
-                  labelText: 'E-mail',
-                  prefixIcon: Icon(
-                    Icons.email_outlined,
-                    color: Colors.grey[400],
+          padding: const EdgeInsets.all(30.0),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Logo ou Título (opcional)
+                Icon(
+                  Icons.fitness_center,
+                  size: 80,
+                  color: Theme.of(
+                    context,
+                  ).hintColor, // Usa hintColor como cor secundária
+                ),
+                const SizedBox(height: 30),
+                Text(
+                  _isLogin ? 'Bem-vindo(a)!' : 'Crie sua Conta',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
-                keyboardType: TextInputType.emailAddress,
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: _passwordController,
-                decoration: InputDecoration(
-                  labelText: 'Senha',
-                  prefixIcon: Icon(Icons.lock_outline, color: Colors.grey[400]),
-                ),
-                obscureText: true,
-              ),
-              const SizedBox(height: 30),
-              _isLoading
-                  ? const Center(child: CircularProgressIndicator())
-                  : ElevatedButton(
-                      onPressed: _signIn,
-                      style: ElevatedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                      ),
-                      child: const Text('Entrar'),
+                const SizedBox(height: 30),
+
+                // Campo Nome (apenas no cadastro)
+                if (!_isLogin)
+                  TextFormField(
+                    controller: _nomeController,
+                    decoration: const InputDecoration(
+                      labelText: 'Nome Completo',
                     ),
-              const SizedBox(height: 12),
-              OutlinedButton(
-                onPressed: _showSignUpDialog,
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
+                    validator: (value) {
+                      if (value == null || value.trim().isEmpty) {
+                        return 'Por favor, insira seu nome completo.';
+                      }
+                      return null;
+                    },
+                  ),
+                if (!_isLogin) const SizedBox(height: 20),
+
+                // Campo Email
+                TextFormField(
+                  controller: _emailController,
+                  decoration: const InputDecoration(labelText: 'E-mail'),
+                  keyboardType: TextInputType.emailAddress,
+                  validator: (value) {
+                    if (value == null || !value.contains('@')) {
+                      return 'Por favor, insira um e-mail válido.';
+                    }
+                    return null;
+                  },
                 ),
-                child: const Text('Criar Conta'),
-              ),
-            ],
+                const SizedBox(height: 20),
+
+                // Campo Senha
+                TextFormField(
+                  controller: _passwordController,
+                  decoration: const InputDecoration(labelText: 'Senha'),
+                  obscureText: true,
+                  validator: (value) {
+                    if (value == null || value.length < 6) {
+                      return 'A senha deve ter pelo menos 6 caracteres.';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 30),
+
+                // Botão de Entrar/Cadastrar
+                _isLoading
+                    ? const Center(child: CircularProgressIndicator())
+                    : ElevatedButton(
+                        onPressed: _submitForm,
+                        style: ElevatedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        child: Text(_isLogin ? 'Entrar' : 'Criar Conta'),
+                      ),
+                const SizedBox(height: 20),
+
+                // Botão para alternar entre Login e Cadastro
+                TextButton(
+                  onPressed: () {
+                    setState(() {
+                      _isLogin = !_isLogin;
+                      _formKey.currentState?.reset(); // Limpa validações
+                    });
+                  },
+                  child: Text(
+                    _isLogin
+                        ? 'Não tem conta? Criar Conta'
+                        : 'Já tem conta? Entrar',
+                  ),
+                ),
+                const SizedBox(height: 10), // Espaço antes do botão de teste
+                // NOVO: Botão de atalho para login de instrutor (APENAS PARA TESTE)
+                TextButton(
+                  onPressed: _loginAsInstructor,
+                  child: const Text(
+                    'Entrar como Instrutor (Teste)',
+                    style: TextStyle(
+                      color: Colors.amber,
+                    ), // Cor diferente para destacar
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
